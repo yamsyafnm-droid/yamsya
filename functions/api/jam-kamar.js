@@ -2,22 +2,13 @@ const reply=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Contro
 const allowed=new Set(["exhaust_auto","exhaust_manual","exhaust_on","exhaust_off","fan_auto","fan_manual","fan_on","fan_off","stop"]);
 function validCommand(c){return c&&typeof c.action==="string"&&(allowed.has(c.action)||(["on","off"].includes(c.action)&&[2,3].includes(c.relay)));}
 function validState(s){return s&&typeof s.time==="string"&&/^\d\d:\d\d:\d\d$/.test(s.time)&&Number.isFinite(s.rssi)&&Array.isArray(s.relays)&&s.relays.length===4&&s.relays.every(v=>typeof v==="boolean")&&["auto","manual"].includes(s.exhaust_mode)&&["auto","manual"].includes(s.fan_mode)&&Number.isInteger(s.exhaust_remaining)&&s.exhaust_remaining>=0&&s.exhaust_remaining<=10800&&Number.isInteger(s.fan_remaining)&&s.fan_remaining>=0&&s.fan_remaining<=3600;}
-async function verify(req,secret){
- if(typeof secret!=="string"||secret.length<24)return false;
- const t=req.headers.get("Authorization")||"";
- if(!t.startsWith("Bearer ")||t.length>512)return false;
- const enc=new TextEncoder();
- const [a,b]=await Promise.all([crypto.subtle.digest("SHA-256",enc.encode(t.slice(7))),crypto.subtle.digest("SHA-256",enc.encode(secret))]);
- let diff=0;const x=new Uint8Array(a),y=new Uint8Array(b);for(let i=0;i<x.length;i++)diff|=x[i]^y[i];return diff===0;
-}
 const schema="CREATE TABLE IF NOT EXISTS jam_state (id INTEGER PRIMARY KEY CHECK(id=1), snapshot TEXT, seen INTEGER NOT NULL DEFAULT 0, command TEXT, cmd_id TEXT, expires INTEGER NOT NULL DEFAULT 0, phase TEXT NOT NULL DEFAULT 'idle', result TEXT)";
 export async function onRequest({request,env}){
  const op=new URL(request.url).searchParams.get("op")||"status";
  if(!["status","command","sync"].includes(op))return reply({error:"Not found"},404);
  const method=op==="status"?"GET":"POST";
  if(request.method!==method)return reply({error:"Method not allowed"},405);
- if(!env.JAM_DB||!env.JAM_WEB_TOKEN||!env.JAM_GATEWAY_TOKEN)return reply({error:"Remote gateway not configured"},503);
- if(!await verify(request,op==="sync"?env.JAM_GATEWAY_TOKEN:env.JAM_WEB_TOKEN))return reply({error:"Unauthorized"},401);
+ if(!env.JAM_DB)return reply({error:"Remote gateway not configured"},503);
  try{
   const db=env.JAM_DB,now=Date.now();
   await db.prepare(schema).run();
