@@ -1,0 +1,8 @@
+name = "yamsya"
+pages_build_output_dir = "."
+compatibility_date = "2026-12-05"
+
+[[d1_databases]]
+binding = "JAM_DB"
+database_name = "yamsya-jam-kamar"
+database_id = "8b970a3a-e5a6-4360-bf99-39843631d5cb"
